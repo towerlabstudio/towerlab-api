@@ -38,12 +38,7 @@ function validateVersion(version) {
 		return false
 
 	const keys = Object.keys(version)
-	if (
-		keys.length !== 2 ||
-		!keys.includes('version') ||
-		!keys.includes('lastUpdated')
-	)
-		return false
+	if (keys.length !== 1 || !keys.includes('version')) return false
 
 	if (
 		typeof version.version !== 'string' ||
@@ -52,14 +47,7 @@ function validateVersion(version) {
 	)
 		return false
 
-	if (
-		typeof version.lastUpdated !== 'string' ||
-		!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(
-			version.lastUpdated
-		) ||
-		Number.isNaN(Date.parse(version.lastUpdated))
-	)
-		return false
+	version.lastUpdated = new Date().toISOString()
 
 	return true
 }

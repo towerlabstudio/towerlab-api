@@ -8,6 +8,7 @@ const API_TOKEN = process.env.API_TOKEN || 'replace-me'
 const DEFAULT_VERSION = {
 	version: '0.0.0+0',
 	build: 0,
+	releaseType: 'stable',
 	lastUpdated: new Date().toISOString(),
 }
 
@@ -33,6 +34,27 @@ async function initializeVersionFile() {
 	}
 }
 
+function validateVersion(version) {
+	if (typeof version !== 'object' || version === null || Array.isArray(version))
+		return false
+
+	if (typeof version.version !== 'string' || !version.version.trim())
+		return false
+
+	if (!Number.isSafeInteger(version.build) || version.build < 0) return false
+
+	if (!['stable', 'experimental', 'hotfix'].includes(version.releaseType))
+		return false
+
+	if (
+		typeof version.lastUpdated !== 'string' ||
+		Number.isNaN(Date.parse(version.lastUpdated))
+	)
+		return false
+
+	return true
+}
+
 const server = createServer(async (req, res) => {
 	res.setHeader('Content-Type', 'application/json')
 
@@ -55,9 +77,25 @@ const server = createServer(async (req, res) => {
 
 			let body = ''
 
-			for await (const chunk of req) body += chunk
+			for await (const chunk of req) {
+				body += chunk
 
-			const version = JSON.parse(body)
+				if (Buffer.byteLength(body) > 16 * 1024) {
+					res.writeHead(413)
+					res.end(JSON.stringify({ error: 'Request body too large' }))
+					return
+				}
+			}
+
+			let version
+
+			try {
+				version = JSON.parse(body)
+			} catch {
+				res.writeHead(400)
+				res.end(JSON.stringify({ error: 'Malformed JSON' }))
+				return
+			}
 
 			await writeFile(VERSION_FILE, JSON.stringify(version, null, 2))
 

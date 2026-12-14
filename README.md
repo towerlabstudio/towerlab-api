@@ -18,11 +18,14 @@ retrieves the latest published TowerLab version information.
 {
 	"version": "0.2.1+42",
 	"build": 42,
+	"releaseType": "stable",
 	"lastUpdated": "2026-12-14T12:00:00Z"
 }
 ```
 
 TowerLab's version formatting: `<MAJOR>.<MINOR>.<PATCH>+<BUILD><H for HOTFIX>` (for example `0.2.1+42`, `1.0.3+21H`, etc)
+
+`releaseType` is an enum between `stable`, `experimental` and `hotfix`.
 
 ## POST /api/version
 

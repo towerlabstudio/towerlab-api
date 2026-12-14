@@ -5,6 +5,7 @@ import path from 'node:path'
 const PORT = process.env.PORT || 3000
 const VERSION_FILE = process.env.VERSION_PATH || '/app/data/version.json'
 const API_TOKEN = process.env.API_TOKEN || 'replace-me'
+const VERSION_REGEX = /^\d+\.\d+\.\d+\+\d+H?$/
 const DEFAULT_VERSION = {
 	version: '0.0.0+0',
 	build: 0,
@@ -35,7 +36,12 @@ async function initializeVersionFile() {
 }
 
 function validateVersion(version) {
-	if (typeof version !== 'object' || version === null || Array.isArray(version))
+	if (
+		typeof version !== 'object' ||
+		version === null ||
+		Array.isArray(version) ||
+		!VERSION_REGEX.test(version.version)
+	)
 		return false
 
 	if (typeof version.version !== 'string' || !version.version.trim())
@@ -94,6 +100,12 @@ const server = createServer(async (req, res) => {
 			} catch {
 				res.writeHead(400)
 				res.end(JSON.stringify({ error: 'Malformed JSON' }))
+				return
+			}
+
+			if (!validateVersion(version)) {
+				res.writeHead(400)
+				res.end(JSON.stringify({ error: 'Invalid version manifest' }))
 				return
 			}
 

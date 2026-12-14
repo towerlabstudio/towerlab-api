@@ -60,3 +60,5 @@ cd TowerLab
 ```
 
 create `.env` based off of `.env.example`
+
+you should also create a Persistent Storage File (not Volume) inside of Coolify named `version.json` inside `/app/data` (very important), or else the backend wont start!!! (actually, it will, but it will create a default and weird `0.0.0+0` version json file)

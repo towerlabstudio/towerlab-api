@@ -8,8 +8,6 @@ const API_TOKEN = process.env.API_TOKEN || 'replace-me'
 const VERSION_REGEX = /^\d+\.\d+\.\d+\+\d+H?$/
 const DEFAULT_VERSION = {
 	version: '0.0.0+0',
-	build: 0,
-	releaseType: 'stable',
 	lastUpdated: new Date().toISOString(),
 }
 
@@ -36,24 +34,29 @@ async function initializeVersionFile() {
 }
 
 function validateVersion(version) {
+	if (typeof version !== 'object' || version === null || Array.isArray(version))
+		return false
+
+	const keys = Object.keys(version)
 	if (
-		typeof version !== 'object' ||
-		version === null ||
-		Array.isArray(version) ||
+		keys.length !== 2 ||
+		!keys.includes('version') ||
+		!keys.includes('lastUpdated')
+	)
+		return false
+
+	if (
+		typeof version.version !== 'string' ||
+		!version.version.trim() ||
 		!VERSION_REGEX.test(version.version)
 	)
 		return false
 
-	if (typeof version.version !== 'string' || !version.version.trim())
-		return false
-
-	if (!Number.isSafeInteger(version.build) || version.build < 0) return false
-
-	if (!['stable', 'experimental', 'hotfix'].includes(version.releaseType))
-		return false
-
 	if (
 		typeof version.lastUpdated !== 'string' ||
+		!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(
+			version.lastUpdated
+		) ||
 		Number.isNaN(Date.parse(version.lastUpdated))
 	)
 		return false
@@ -109,7 +112,9 @@ const server = createServer(async (req, res) => {
 				return
 			}
 
-			await writeFile(VERSION_FILE, JSON.stringify(version, null, 2))
+			const tempFile = `${VERSION_FILE}.tmp`
+			await writeFile(tempFile, JSON.stringify(version, null, 2))
+			await rename(tempFile, VERSION_FILE)
 
 			res.writeHead(200)
 			res.end(JSON.stringify({ success: true }))

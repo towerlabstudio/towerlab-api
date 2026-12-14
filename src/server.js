@@ -1,9 +1,15 @@
 import { createServer } from 'node:http'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 
 const PORT = process.env.PORT || 3000
 const VERSION_FILE = process.env.VERSION_PATH || '/app/data/version.json'
 const API_TOKEN = process.env.API_TOKEN || 'replace-me'
+const DEFAULT_VERSION = {
+	version: '0.0.0+0',
+	build: 0,
+	lastUpdated: new Date().toISOString(),
+}
 
 if (API_TOKEN == null || API_TOKEN === 'replace-me') {
 	console.error(
@@ -12,40 +18,67 @@ if (API_TOKEN == null || API_TOKEN === 'replace-me') {
 	process.exit(1)
 }
 
+async function initializeVersionFile() {
+	await mkdir(path.dirname(VERSION_FILE), { recursive: true })
+
+	try {
+		await readFile(VERSION_FILE, 'utf8')
+		console.log('Version file found.')
+	} catch (error) {
+		if (error.code !== 'ENOENT') throw error
+
+		console.warn('Version file missing. Creating default manifest.')
+
+		await writeFile(VERSION_FILE, JSON.stringify(DEFAULT_VERSION, null, 2))
+	}
+}
+
 const server = createServer(async (req, res) => {
 	res.setHeader('Content-Type', 'application/json')
 
-	if (req.method === 'GET' && req.url === '/api/version') {
-		const version = await readFile(VERSION_FILE, 'utf8')
-		res.writeHead(200)
-		res.end(version)
-		return
-	}
-
-	if (req.method === 'POST' && req.url === '/api/version') {
-		const token = req.headers.authorization
-
-		if (token !== `Bearer ${API_TOKEN}`) {
-			res.writeHead(401)
-			res.end(JSON.stringify({ error: 'Unauthorized' }))
+	try {
+		if (req.method === 'GET' && req.url === '/api/version') {
+			const version = await readFile(VERSION_FILE, 'utf8')
+			res.writeHead(200)
+			res.end(version)
 			return
 		}
 
-		let body = ''
+		if (req.method === 'POST' && req.url === '/api/version') {
+			const token = req.headers.authorization
 
-		for await (const chunk of req) body += chunk
+			if (token !== `Bearer ${API_TOKEN}`) {
+				res.writeHead(401)
+				res.end(JSON.stringify({ error: 'Unauthorized' }))
+				return
+			}
 
-		const version = JSON.parse(body)
+			let body = ''
 
-		await writeFile(VERSION_FILE, JSON.stringify(version, null, 2))
+			for await (const chunk of req) body += chunk
 
-		res.writeHead(200)
-		res.end(JSON.stringify({ success: true }))
-		return
+			const version = JSON.parse(body)
+
+			await writeFile(VERSION_FILE, JSON.stringify(version, null, 2))
+
+			res.writeHead(200)
+			res.end(JSON.stringify({ success: true }))
+			return
+		}
+
+		res.writeHead(404)
+		res.end(JSON.stringify({ error: 'Not found' }))
+	} catch (error) {
+		console.error('Request failed:', error)
+
+		if (!res.headersSent) {
+			res.writeHead(500)
+			res.end(JSON.stringify({ error: 'Internal server error' }))
+		}
 	}
-
-	res.writeHead(404)
-	res.end(JSON.stringify({ error: 'Not found' }))
 })
 
-server.listen(PORT)
+await initializeVersionFile()
+server.listen(PORT, () => {
+	console.log(`TowerLab API listening on port ${PORT}`)
+})

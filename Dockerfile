@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package*.json ./
 
-COPY server.js ./server.js
+COPY src/server.js ./server.js
 
 ENV NODE_ENV=production
 ENV PORT=3000
